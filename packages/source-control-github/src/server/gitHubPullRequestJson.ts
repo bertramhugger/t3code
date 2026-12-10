@@ -1010,11 +1010,14 @@ export interface GitHubPullRequestSummary {
   readonly mergeability: PullRequestMergeability;
   /** Null means no stack; absent means not requested. */
   readonly stack?: PullRequestStackMembership | null;
+  readonly autoMergeEnabled: boolean;
+  readonly autoMergeMethod?: PullRequestMergeMethod;
 }
 
 export function toPullRequestSummary(
   pr: PullRequestSummaryFields & Parameters<typeof toStackMembership>[0],
 ): GitHubPullRequestSummary {
+  const autoMergeMethod = toMergeMethod(pr.autoMergeRequest?.mergeMethod);
   return {
     number: pr.number,
     title: pr.title,
@@ -1034,6 +1037,8 @@ export function toPullRequestSummary(
     checksState: rollupChecksState(rollupStates(pr.commits)),
     mergeability: toMergeability(pr.mergeable),
     ...(pr.stack === undefined ? {} : { stack: toStackMembership(pr) ?? null }),
+    autoMergeEnabled: pr.autoMergeRequest !== null,
+    ...(autoMergeMethod === undefined ? {} : { autoMergeMethod }),
   };
 }
 

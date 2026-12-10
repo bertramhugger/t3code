@@ -17,6 +17,9 @@ fragment PullRequestSummaryFields on PullRequest {
   closedAt
   headRefName
   baseRefName
+  autoMergeRequest {
+    mergeMethod
+  }
   author {
     login
     avatarUrl
