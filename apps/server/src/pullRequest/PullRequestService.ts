@@ -3889,6 +3889,7 @@ export const make = Effect.gen(function* () {
     changedFiles: detail.changedFiles,
     mergeability: detail.mergeability,
     ...(detail.rebaseRequired === undefined ? {} : { rebaseRequired: detail.rebaseRequired }),
+    ...(detail.autoMergeEnabled === undefined ? {} : { autoMergeEnabled: detail.autoMergeEnabled }),
     headBranch: detail.headBranch,
     baseBranch: detail.baseBranch,
     closedAt: detail.closedAt,
@@ -4789,6 +4790,19 @@ export const make = Effect.gen(function* () {
       project,
       inputRef: input,
     });
+    // Linked threads leave or rejoin Working with auto-merge, so resync them now, not next sweep.
+    if (
+      ref.host !== undefined &&
+      (input.action === "merge" ||
+        input.action === "enable-auto-merge" ||
+        input.action === "disable-auto-merge")
+    ) {
+      yield* PubSub.publish(stateChanges, {
+        host: ref.host,
+        repository: ref.repository,
+        number: ref.number,
+      });
+    }
     if (input.action === "merge") {
       // A successful merge action can merely enqueue the PR or enable auto-merge.
       const merged = summary?.state === "merged" ? summary : null;

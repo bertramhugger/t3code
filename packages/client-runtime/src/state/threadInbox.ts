@@ -6,6 +6,7 @@ import {
   type ActiveOrder,
   toSortableTimestamp,
 } from "./threadSort.ts";
+import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 import { effectiveSnoozed } from "./threadSettled.ts";
 
 type WorkingThreadInput = Pick<
@@ -18,12 +19,29 @@ type WorkingThreadInput = Pick<
   | "latestRun"
   | "runtime"
   | "remoteWorking"
->;
+> &
+  Partial<Pick<EnvironmentThreadShell, "pullRequests">>;
+
+/**
+ * An open pull request with auto-merge on is waiting on its host, not on the user. Failing checks
+ * and conflicts stop the merge, so those hand the thread back.
+ */
+function isThreadAwaitingAutoMerge(
+  thread: Partial<Pick<EnvironmentThreadShell, "pullRequests">>,
+): boolean {
+  return visibleThreadPullRequests(thread.pullRequests ?? []).some(({ snapshot }) => {
+    if (snapshot === null || snapshot.state !== "open" || snapshot.autoMergeEnabled !== true) {
+      return false;
+    }
+    return snapshot.checksState !== "failing" && snapshot.mergeability !== "conflicting";
+  });
+}
 
 export function isThreadWorking(thread: WorkingThreadInput): boolean {
   if (thread.hasPendingApprovals || thread.hasPendingUserInput) return false;
   if (thread.pendingSubagentRequest != null) return false;
   if (thread.remoteWorking) return true;
+  if (isThreadAwaitingAutoMerge(thread)) return true;
   if (!threadRuntimeIsActive(thread.runtime) && thread.runtime?.status !== "idle") return false;
   const run = thread.latestRun;
   const runSettled =

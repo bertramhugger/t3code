@@ -1,4 +1,10 @@
-import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+  type ThreadPullRequestSnapshot,
+} from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -161,6 +167,56 @@ describe("createInboxReturnTracker", () => {
       "b",
       "a",
     ]);
+  });
+});
+
+describe("isThreadWorking", () => {
+  const withPullRequest = (snapshot: Partial<ThreadPullRequestSnapshot>) => ({
+    ...thread("a", false),
+    pullRequests: [
+      {
+        host: "github.com",
+        repository: "owner/repo",
+        number: 1,
+        url: "https://github.com/owner/repo/pull/1",
+        source: "created" as const,
+        linkedAt: "2026-06-01T00:00:00.000Z",
+        stack: null,
+        snapshot: {
+          state: "open" as const,
+          title: "Change",
+          headBranch: "feature",
+          baseBranch: "main",
+          isDraft: false,
+          updatedAt: null,
+          syncedAt: "2026-06-01T00:00:00.000Z",
+          ...snapshot,
+        },
+      },
+    ],
+  });
+
+  it("waits in Working while auto-merge can still land, and hands back once it cannot", () => {
+    expect(isThreadWorking(withPullRequest({ autoMergeEnabled: true }))).toBe(true);
+    expect(
+      isThreadWorking(withPullRequest({ autoMergeEnabled: true, checksState: "pending" })),
+    ).toBe(true);
+    expect(isThreadWorking(withPullRequest({}))).toBe(false);
+    expect(
+      isThreadWorking(withPullRequest({ autoMergeEnabled: true, checksState: "failing" })),
+    ).toBe(false);
+    expect(
+      isThreadWorking(withPullRequest({ autoMergeEnabled: true, mergeability: "conflicting" })),
+    ).toBe(false);
+    expect(isThreadWorking(withPullRequest({ autoMergeEnabled: true, state: "merged" }))).toBe(
+      false,
+    );
+    expect(
+      isThreadWorking({
+        ...withPullRequest({ autoMergeEnabled: true }),
+        hasPendingUserInput: true,
+      }),
+    ).toBe(false);
   });
 });
 
